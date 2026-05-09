@@ -1,0 +1,99 @@
+import requests
+import json
+ 
+# =============================================
+# 공공데이터포털 에어코리아 대기오염정보 API
+# API 인증키
+# =============================================
+API_KEY = "6d446e0921c341efbbddb27506aa2ca5563cf05db36ec5e3d4a95d85f5a2282d"
+BASE_URL = "https://apis.data.go.kr/B552584/ArpltnInforInqireSvc/getCtprvnRltmMesureDnsty"
+ 
+def get_air_quality(sido_name="전북"):
+    """
+    시도별 실시간 대기오염 정보 조회
+    sido_name: 서울, 부산, 대구, 인천, 광주, 대전, 울산, 경기, 강원,
+               충북, 충남, 전북, 전남, 경북, 경남, 제주
+    """
+    params = {
+        "serviceKey": API_KEY,
+        "returnType": "json",
+        "numOfRows": "10",
+        "pageNo": "1",
+        "sidoName": sido_name,
+        "ver": "1.0"
+    }
+ 
+    try:
+        response = requests.get(BASE_URL, params=params)
+        response.raise_for_status()
+        data = response.json()
+ 
+        items = data["response"]["body"]["items"]
+ 
+        print(f"\n{'='*50}")
+        print(f"  {sido_name} 실시간 대기질 현황")
+        print(f"{'='*50}")
+        print(f"{'측정소':<12} {'PM10':>6} {'PM2.5':>6} {'O3':>6} {'NO2':>6} {'등급'}")
+        print(f"{'-'*50}")
+ 
+        grade_map = {"1": "좋음", "2": "보통", "3": "나쁨", "4": "매우나쁨"}
+ 
+        for item in items:
+            station = item.get("stationName", "-")
+            pm10 = item.get("pm10Value", "-")
+            pm25 = item.get("pm25Value", "-")
+            o3 = item.get("o3Value", "-")
+            no2 = item.get("no2Value", "-")
+            grade = grade_map.get(item.get("pm10Grade", ""), "-")
+            print(f"{station:<12} {pm10:>6} {pm25:>6} {o3:>6} {no2:>6} {grade}")
+ 
+        print(f"{'='*50}")
+        print(f"단위: PM10/PM2.5 (㎍/㎥), O3/NO2 (ppm)")
+        return items
+ 
+    except requests.exceptions.RequestException as e:
+        print(f"[오류] API 요청 실패: {e}")
+        return []
+    except KeyError as e:
+        print(f"[오류] 데이터 파싱 실패: {e}")
+        print("인증키를 확인하거나 잠시 후 다시 시도하세요.")
+        return []
+ 
+def get_forecast():
+    """대기질 예보 정보 조회"""
+    url = "https://apis.data.go.kr/B552584/ArpltnInforInqireSvc/getMinuDustFrcstDspth"
+    params = {
+        "serviceKey": API_KEY,
+        "returnType": "json",
+        "numOfRows": "3",
+        "pageNo": "1",
+        "ver": "1.1"
+    }
+    try:
+        response = requests.get(url, params=params)
+        data = response.json()
+        items = data["response"]["body"]["items"]
+ 
+        print(f"\n{'='*50}")
+        print("  대기질 예보 정보")
+        print(f"{'='*50}")
+        for item in items:
+            print(f"날짜: {item.get('dataTime', '-')}")
+            print(f"PM10 예보: {item.get('pm10FrcstGrade', '-')}")
+            print(f"PM2.5 예보: {item.get('pm25FrcstGrade', '-')}")
+            print(f"예보내용: {item.get('informOverall', '-')[:50]}...")
+            print("-"*50)
+        return items
+    except Exception as e:
+        print(f"[오류] 예보 데이터 조회 실패: {e}")
+        return []
+ 
+if __name__ == "__main__":
+    # 전북(전주) 대기질 조회
+    get_air_quality("전북")
+ 
+    # 서울 대기질 조회
+    get_air_quality("서울")
+ 
+    # 대기질 예보 조회
+    get_forecast()
